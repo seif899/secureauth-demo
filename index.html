@@ -1,0 +1,761 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>SecureAuth Demo</title>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@300;400;500&display=swap" rel="stylesheet"/>
+<script src="https://cdn.jsdelivr.net/npm/aws-amplify/dist/aws-amplify.min.js"></script>
+<style>
+  /* ── CONFIG: update these 3 values ── */
+  :root {
+    --pool-id: 'us-east-1_Vf6bhFXM4';
+    --client-id: '516fakp0s7jcmcvpjstbs47s3b';
+    --region: 'us-east-1';
+    --api-url: 'https://ucs8r25xm4.execute-api.us-east-1.amazonaws.com';
+  }
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg: #0a0e14;
+    --surface: #111720;
+    --border: #1e2d3d;
+    --accent: #00d4ff;
+    --accent2: #7b61ff;
+    --success: #00ff9d;
+    --danger: #ff4d6d;
+    --warn: #ffb547;
+    --text: #cdd9e5;
+    --muted: #5c7090;
+    --font-mono: 'IBM Plex Mono', monospace;
+    --font-sans: 'IBM Plex Sans', sans-serif;
+  }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--font-sans);
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+    background-image:
+      linear-gradient(rgba(0,212,255,0.03) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(0,212,255,0.03) 1px, transparent 1px);
+    background-size: 40px 40px;
+  }
+
+  /* ── Header ── */
+  .header {
+    text-align: center;
+    margin-bottom: 40px;
+  }
+  .header .badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-family: var(--font-mono);
+    font-size: 11px;
+    color: var(--accent);
+    border: 1px solid rgba(0,212,255,0.3);
+    padding: 4px 12px;
+    border-radius: 20px;
+    margin-bottom: 16px;
+    letter-spacing: 0.1em;
+  }
+  .header .badge::before {
+    content: '';
+    width: 6px; height: 6px;
+    background: var(--accent);
+    border-radius: 50%;
+    animation: pulse 2s infinite;
+  }
+  @keyframes pulse {
+    0%,100% { opacity: 1; box-shadow: 0 0 0 0 rgba(0,212,255,0.4); }
+    50% { opacity: 0.7; box-shadow: 0 0 0 6px rgba(0,212,255,0); }
+  }
+  .header h1 {
+    font-family: var(--font-mono);
+    font-size: 28px;
+    font-weight: 600;
+    color: #fff;
+    letter-spacing: -0.02em;
+  }
+  .header h1 span { color: var(--accent); }
+  .header p {
+    margin-top: 8px;
+    font-size: 13px;
+    color: var(--muted);
+    font-family: var(--font-mono);
+  }
+
+  /* ── Card ── */
+  .card {
+    width: 100%;
+    max-width: 420px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    overflow: hidden;
+    position: relative;
+  }
+  .card::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 2px;
+    background: linear-gradient(90deg, var(--accent), var(--accent2));
+  }
+
+  /* ── Tabs ── */
+  .tabs {
+    display: flex;
+    border-bottom: 1px solid var(--border);
+  }
+  .tab {
+    flex: 1;
+    padding: 14px;
+    text-align: center;
+    font-family: var(--font-mono);
+    font-size: 12px;
+    font-weight: 500;
+    letter-spacing: 0.08em;
+    color: var(--muted);
+    cursor: pointer;
+    transition: all 0.2s;
+    border: none;
+    background: none;
+    text-transform: uppercase;
+  }
+  .tab:hover { color: var(--text); background: rgba(255,255,255,0.03); }
+  .tab.active { color: var(--accent); background: rgba(0,212,255,0.05); }
+
+  /* ── Form ── */
+  .form-body { padding: 28px; }
+
+  .field { margin-bottom: 16px; }
+  .field label {
+    display: block;
+    font-family: var(--font-mono);
+    font-size: 11px;
+    font-weight: 500;
+    color: var(--muted);
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    margin-bottom: 8px;
+  }
+  .field input {
+    width: 100%;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 11px 14px;
+    font-family: var(--font-mono);
+    font-size: 13px;
+    color: var(--text);
+    outline: none;
+    transition: border-color 0.2s, box-shadow 0.2s;
+  }
+  .field input:focus {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px rgba(0,212,255,0.1);
+  }
+  .field input::placeholder { color: var(--muted); }
+
+  /* ── Button ── */
+  .btn {
+    width: 100%;
+    padding: 12px;
+    border: none;
+    border-radius: 6px;
+    font-family: var(--font-mono);
+    font-size: 13px;
+    font-weight: 600;
+    letter-spacing: 0.05em;
+    cursor: pointer;
+    transition: all 0.2s;
+    margin-top: 4px;
+    position: relative;
+    overflow: hidden;
+  }
+  .btn-primary {
+    background: var(--accent);
+    color: #000;
+  }
+  .btn-primary:hover { background: #33ddff; transform: translateY(-1px); box-shadow: 0 4px 20px rgba(0,212,255,0.3); }
+  .btn-primary:active { transform: translateY(0); }
+  .btn-primary:disabled { opacity: 0.5; cursor: not-allowed; transform: none; box-shadow: none; }
+  .btn-secondary {
+    background: transparent;
+    color: var(--muted);
+    border: 1px solid var(--border);
+    margin-top: 10px;
+  }
+  .btn-secondary:hover { color: var(--text); border-color: var(--muted); }
+
+  /* ── Alert ── */
+  .alert {
+    padding: 10px 14px;
+    border-radius: 6px;
+    font-family: var(--font-mono);
+    font-size: 12px;
+    margin-bottom: 16px;
+    display: none;
+    align-items: flex-start;
+    gap: 8px;
+  }
+  .alert.show { display: flex; }
+  .alert-error { background: rgba(255,77,109,0.1); border: 1px solid rgba(255,77,109,0.3); color: #ff8fa3; }
+  .alert-success { background: rgba(0,255,157,0.08); border: 1px solid rgba(0,255,157,0.3); color: var(--success); }
+  .alert-info { background: rgba(0,212,255,0.08); border: 1px solid rgba(0,212,255,0.2); color: var(--accent); }
+
+  /* ── Step indicator ── */
+  .step-indicator {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 20px;
+    font-family: var(--font-mono);
+    font-size: 11px;
+    color: var(--muted);
+  }
+  .step-dot {
+    width: 20px; height: 20px;
+    border-radius: 50%;
+    background: var(--border);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 10px; font-weight: 600;
+    flex-shrink: 0;
+  }
+  .step-dot.active { background: var(--accent); color: #000; }
+  .step-dot.done { background: var(--success); color: #000; }
+  .step-line { flex: 1; height: 1px; background: var(--border); }
+
+  /* ── Dashboard ── */
+  .dashboard { padding: 28px; }
+  .dash-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 24px;
+  }
+  .dash-header h2 {
+    font-family: var(--font-mono);
+    font-size: 16px;
+    font-weight: 600;
+    color: #fff;
+  }
+  .dash-header .status {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    color: var(--success);
+    display: flex; align-items: center; gap: 6px;
+  }
+  .dash-header .status::before {
+    content: '';
+    width: 7px; height: 7px;
+    background: var(--success);
+    border-radius: 50%;
+    animation: pulse-green 2s infinite;
+  }
+  @keyframes pulse-green {
+    0%,100% { box-shadow: 0 0 0 0 rgba(0,255,157,0.4); }
+    50% { box-shadow: 0 0 0 6px rgba(0,255,157,0); }
+  }
+
+  .info-grid {
+    display: grid;
+    gap: 10px;
+    margin-bottom: 20px;
+  }
+  .info-row {
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 12px 14px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  .info-row .key {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+  }
+  .info-row .val {
+    font-family: var(--font-mono);
+    font-size: 12px;
+    color: var(--text);
+    max-width: 230px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .info-row .val.green { color: var(--success); }
+  .info-row .val.cyan { color: var(--accent); }
+
+  .security-badges {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 20px;
+  }
+  .badge-item {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-family: var(--font-mono);
+    font-size: 11px;
+    padding: 5px 10px;
+    border-radius: 4px;
+    border: 1px solid;
+  }
+  .badge-item.on { color: var(--success); border-color: rgba(0,255,157,0.3); background: rgba(0,255,157,0.06); }
+  .badge-item.on::before { content: '✓'; font-weight: 700; }
+
+  .api-section {
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 16px;
+    margin-bottom: 16px;
+  }
+  .api-section h3 {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    margin-bottom: 12px;
+  }
+  .api-response {
+    font-family: var(--font-mono);
+    font-size: 12px;
+    color: var(--success);
+    white-space: pre-wrap;
+    word-break: break-all;
+    min-height: 40px;
+    line-height: 1.6;
+  }
+  .api-response.error { color: var(--danger); }
+  .api-response.loading { color: var(--muted); }
+
+  /* ── Hidden sections ── */
+  .view { display: none; }
+  .view.active { display: block; }
+
+  /* ── Divider ── */
+  .divider {
+    text-align: center;
+    margin: 16px 0;
+    font-family: var(--font-mono);
+    font-size: 11px;
+    color: var(--muted);
+    position: relative;
+  }
+  .divider::before {
+    content: '';
+    position: absolute;
+    top: 50%; left: 0; right: 0;
+    height: 1px;
+    background: var(--border);
+    z-index: 0;
+  }
+  .divider span {
+    background: var(--surface);
+    padding: 0 10px;
+    position: relative;
+    z-index: 1;
+  }
+
+  .footer {
+    margin-top: 20px;
+    font-family: var(--font-mono);
+    font-size: 11px;
+    color: var(--muted);
+    text-align: center;
+    opacity: 0.6;
+  }
+
+  /* Loading spinner */
+  .spinner {
+    display: inline-block;
+    width: 14px; height: 14px;
+    border: 2px solid rgba(0,0,0,0.2);
+    border-top-color: #000;
+    border-radius: 50%;
+    animation: spin 0.7s linear infinite;
+    vertical-align: middle;
+    margin-right: 6px;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div class="badge">AWS CLOUD SECURITY DEMO</div>
+  <h1>Secure<span>Auth</span></h1>
+  <p>// Authentication portal with MFA + JWT authorization</p>
+</div>
+
+<!-- ── LOGIN / REGISTER CARD ── -->
+<div class="card" id="auth-card">
+  <div class="tabs">
+    <button class="tab active" onclick="switchTab('login')" id="tab-login">Login</button>
+    <button class="tab" onclick="switchTab('register')" id="tab-register">Register</button>
+  </div>
+
+  <!-- Login View -->
+  <div class="form-body view active" id="view-login">
+    <div class="alert alert-error" id="login-error"></div>
+    <div class="alert alert-info" id="login-info"></div>
+
+    <div class="field">
+      <label>Email address</label>
+      <input type="email" id="login-email" placeholder="you@example.com" autocomplete="email"/>
+    </div>
+    <div class="field">
+      <label>Password</label>
+      <input type="password" id="login-password" placeholder="••••••••" autocomplete="current-password"/>
+    </div>
+    <button class="btn btn-primary" id="login-btn" onclick="doLogin()">Sign in</button>
+  </div>
+
+  <!-- MFA View -->
+  <div class="form-body view" id="view-mfa">
+    <div class="step-indicator">
+      <div class="step-dot done">1</div>
+      <div class="step-line"></div>
+      <div class="step-dot active">2</div>
+      <span>Enter MFA code</span>
+    </div>
+    <div class="alert alert-info show">
+      Open your authenticator app and enter the 6-digit code for SecureAuth.
+    </div>
+    <div class="alert alert-error" id="mfa-error"></div>
+    <div class="field">
+      <label>Authenticator code</label>
+      <input type="text" id="mfa-code" placeholder="000000" maxlength="6"
+             inputmode="numeric" pattern="[0-9]*" autocomplete="one-time-code"/>
+    </div>
+    <button class="btn btn-primary" id="mfa-btn" onclick="doMfa()">Verify code</button>
+    <button class="btn btn-secondary" onclick="cancelMfa()">← Back to login</button>
+  </div>
+
+  <!-- Register View -->
+  <div class="form-body view" id="view-register">
+    <div class="alert alert-error" id="reg-error"></div>
+    <div class="field">
+      <label>Email address</label>
+      <input type="email" id="reg-email" placeholder="you@example.com"/>
+    </div>
+    <div class="field">
+      <label>Password</label>
+      <input type="password" id="reg-password" placeholder="Min 8 chars, upper + number + symbol"/>
+    </div>
+    <button class="btn btn-primary" id="reg-btn" onclick="doRegister()">Create account</button>
+  </div>
+
+  <!-- Confirm Email View -->
+  <div class="form-body view" id="view-confirm">
+    <div class="step-indicator">
+      <div class="step-dot done">1</div>
+      <div class="step-line"></div>
+      <div class="step-dot active">2</div>
+      <span>Confirm your email</span>
+    </div>
+    <div class="alert alert-info show">
+      Check your email for a verification code from AWS Cognito.
+    </div>
+    <div class="alert alert-error" id="confirm-error"></div>
+    <div class="field">
+      <label>Verification code</label>
+      <input type="text" id="confirm-code" placeholder="123456" maxlength="6" inputmode="numeric"/>
+    </div>
+    <button class="btn btn-primary" id="confirm-btn" onclick="doConfirm()">Verify email</button>
+  </div>
+</div>
+
+<!-- ── DASHBOARD CARD ── -->
+<div class="card" id="dashboard-card" style="display:none; max-width:480px;">
+  <div class="dashboard">
+    <div class="dash-header">
+      <h2>// dashboard</h2>
+      <div class="status">authenticated</div>
+    </div>
+
+    <div class="info-grid" id="user-info">
+      <div class="info-row">
+        <span class="key">Email</span>
+        <span class="val cyan" id="d-email">—</span>
+      </div>
+      <div class="info-row">
+        <span class="key">User ID</span>
+        <span class="val" id="d-uid">—</span>
+      </div>
+      <div class="info-row">
+        <span class="key">Last login</span>
+        <span class="val cyan" id="d-lastlogin">—</span>
+      </div>
+      <div class="info-row">
+        <span class="key">Auth method</span>
+        <span class="val green" id="d-auth">Cognito + TOTP MFA</span>
+      </div>
+      <div class="info-row">
+        <span class="key">Transport</span>
+        <span class="val green">HTTPS (CloudFront)</span>
+      </div>
+    </div>
+
+    <div class="security-badges">
+      <div class="badge-item on">MFA enabled</div>
+      <div class="badge-item on">JWT token</div>
+      <div class="badge-item on">HTTPS only</div>
+      <div class="badge-item on">CloudTrail logging</div>
+    </div>
+
+    <div class="api-section">
+      <h3>Protected API test — GET /profile</h3>
+      <div class="api-response loading" id="api-response">Calling API Gateway with JWT token...</div>
+    </div>
+
+    <button class="btn btn-secondary" onclick="doSignOut()">Sign out</button>
+  </div>
+</div>
+
+<div class="footer">SecureAuth Demo · AWS Academy Learner Lab · Cloud Security Project</div>
+
+<script>
+// ─────────────────────────────────────────────
+//  CONFIG — replace these values
+// ─────────────────────────────────────────────
+const CONFIG = {
+  userPoolId:  'us-east-1_Vf6bhFXM4',     // e.g. us-east-1_ABC123
+  clientId:    '7kbleujha7qar2lhmq6csijv6m',    // long string
+  region:      'us-east-1',           // e.g. us-east-1
+  apiUrl:      'https://ucs8r25xm4.execute-api.us-east-1.amazonaws.com'   // e.g. https://xxx.execute-api.us-east-1.amazonaws.com
+};
+
+// ─────────────────────────────────────────────
+//  Amplify init
+// ─────────────────────────────────────────────
+const { Amplify, Auth } = aws_amplify;
+Amplify.configure({
+  Auth: {
+    region: CONFIG.region,
+    userPoolId: CONFIG.userPoolId,
+    userPoolWebClientId: CONFIG.clientId
+  }
+});
+
+let pendingUser = null;
+let pendingEmail = '';
+
+// ─────────────────────────────────────────────
+//  Tab switching
+// ─────────────────────────────────────────────
+function switchTab(tab) {
+  document.getElementById('tab-login').classList.toggle('active', tab === 'login');
+  document.getElementById('tab-register').classList.toggle('active', tab === 'register');
+  showView(tab === 'login' ? 'view-login' : 'view-register');
+}
+
+function showView(id) {
+  document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+}
+
+function showError(id, msg) {
+  const el = document.getElementById(id);
+  el.textContent = msg;
+  el.classList.add('show');
+}
+
+function clearError(id) {
+  const el = document.getElementById(id);
+  el.textContent = '';
+  el.classList.remove('show');
+}
+
+function setLoading(btnId, loading, label) {
+  const btn = document.getElementById(btnId);
+  btn.disabled = loading;
+  btn.innerHTML = loading ? `<span class="spinner"></span>${label}` : label;
+}
+
+// ─────────────────────────────────────────────
+//  Register
+// ─────────────────────────────────────────────
+async function doRegister() {
+  clearError('reg-error');
+  const email = document.getElementById('reg-email').value.trim();
+  const password = document.getElementById('reg-password').value;
+  if (!email || !password) return showError('reg-error', 'Please fill in all fields.');
+
+  setLoading('reg-btn', true, 'Creating account...');
+  try {
+    await Auth.signUp({ username: email, password, attributes: { email } });
+    pendingEmail = email;
+    showView('view-confirm');
+  } catch (e) {
+    showError('reg-error', e.message || 'Registration failed.');
+  } finally {
+    setLoading('reg-btn', false, 'Create account');
+  }
+}
+
+// ─────────────────────────────────────────────
+//  Confirm email
+// ─────────────────────────────────────────────
+async function doConfirm() {
+  clearError('confirm-error');
+  const code = document.getElementById('confirm-code').value.trim();
+  if (!code) return showError('confirm-error', 'Enter the verification code.');
+
+  setLoading('confirm-btn', true, 'Verifying...');
+  try {
+    await Auth.confirmSignUp(pendingEmail, code);
+    switchTab('login');
+    const info = document.getElementById('login-info');
+    info.textContent = '✓ Email verified. You can now sign in.';
+    info.classList.add('show');
+  } catch (e) {
+    showError('confirm-error', e.message || 'Invalid code.');
+  } finally {
+    setLoading('confirm-btn', false, 'Verify email');
+  }
+}
+
+// ─────────────────────────────────────────────
+//  Login
+// ─────────────────────────────────────────────
+async function doLogin() {
+  clearError('login-error');
+  document.getElementById('login-info').classList.remove('show');
+  const email = document.getElementById('login-email').value.trim();
+  const password = document.getElementById('login-password').value;
+  if (!email || !password) return showError('login-error', 'Please fill in all fields.');
+
+  setLoading('login-btn', true, 'Signing in...');
+  try {
+    const user = await Auth.signIn(email, password);
+    if (user.challengeName === 'SOFTWARE_TOKEN_MFA' || user.challengeName === 'MFA_SETUP') {
+      pendingUser = user;
+      showView('view-mfa');
+    } else {
+      await loadDashboard(user);
+    }
+  } catch (e) {
+    showError('login-error', e.message || 'Login failed.');
+  } finally {
+    setLoading('login-btn', false, 'Sign in');
+  }
+}
+
+// ─────────────────────────────────────────────
+//  MFA verification
+// ─────────────────────────────────────────────
+async function doMfa() {
+  clearError('mfa-error');
+  const code = document.getElementById('mfa-code').value.trim();
+  if (!code) return showError('mfa-error', 'Enter the 6-digit code.');
+
+  setLoading('mfa-btn', true, 'Verifying...');
+  try {
+    const user = await Auth.confirmSignIn(pendingUser, code, 'SOFTWARE_TOKEN_MFA');
+    await loadDashboard(user);
+  } catch (e) {
+    showError('mfa-error', e.message || 'Invalid MFA code.');
+  } finally {
+    setLoading('mfa-btn', false, 'Verify code');
+  }
+}
+
+function cancelMfa() {
+  pendingUser = null;
+  showView('view-login');
+}
+
+// ─────────────────────────────────────────────
+//  Dashboard
+// ─────────────────────────────────────────────
+async function loadDashboard(user) {
+  document.getElementById('auth-card').style.display = 'none';
+  document.getElementById('dashboard-card').style.display = 'block';
+
+  // Get user info from Cognito session
+  const session = await Auth.currentSession();
+  const payload = session.getIdToken().decodePayload();
+
+  document.getElementById('d-email').textContent = payload.email || '—';
+  document.getElementById('d-uid').textContent = (payload.sub || '—').substring(0, 20) + '...';
+
+  const hasMfa = user.challengeName === 'SOFTWARE_TOKEN_MFA' || pendingUser !== null;
+  document.getElementById('d-auth').textContent = hasMfa ? 'Cognito + TOTP MFA' : 'Cognito (password)';
+  // lastLogin comes from API response, update after API call
+  // Call protected API
+  callProtectedApi(session);
+}
+
+async function callProtectedApi(session) {
+  const apiEl = document.getElementById('api-response');
+
+  if (!CONFIG.apiUrl || CONFIG.apiUrl.startsWith('YOUR_')) {
+    apiEl.className = 'api-response';
+    apiEl.textContent = '// API URL not configured yet.';
+    return;
+  }
+
+  try {
+    const token = session.getIdToken().getJwtToken();
+    const res = await fetch(`https://corsproxy.io/?${encodeURIComponent(CONFIG.apiUrl + '/profile')}`, {
+      headers: { Authorization: `Bearer ${token}` }
+    });
+    const data = await res.json();
+    apiEl.className = res.ok ? 'api-response' : 'api-response error';
+    apiEl.textContent = `HTTP ${res.status} ` + (res.ok ? '✓ OK' : '✗ Error') + '\n\n' +
+      JSON.stringify(data, null, 2);
+
+    // Update lastLogin on dashboard
+    if (data.lastLogin) {
+      document.getElementById('d-lastlogin').textContent =
+        new Date(data.lastLogin).toLocaleString();
+    }
+  } catch (e) {
+    apiEl.className = 'api-response error';
+    apiEl.textContent = '✗ Failed to reach API:\n' + e.message;
+  }
+}
+
+// ─────────────────────────────────────────────
+//  Sign out
+// ─────────────────────────────────────────────
+async function doSignOut() {
+  await Auth.signOut();
+  pendingUser = null;
+  document.getElementById('dashboard-card').style.display = 'none';
+  document.getElementById('auth-card').style.display = 'block';
+  switchTab('login');
+}
+
+// ─────────────────────────────────────────────
+//  Enter key support
+// ─────────────────────────────────────────────
+document.addEventListener('keydown', (e) => {
+  if (e.key !== 'Enter') return;
+  const active = document.querySelector('.view.active');
+  if (!active) return;
+  if (active.id === 'view-login') doLogin();
+  else if (active.id === 'view-register') doRegister();
+  else if (active.id === 'view-confirm') doConfirm();
+  else if (active.id === 'view-mfa') doMfa();
+});
+</script>
+</body>
+</html>
